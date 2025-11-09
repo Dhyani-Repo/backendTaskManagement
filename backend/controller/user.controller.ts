@@ -1,15 +1,19 @@
 import type { Request, Response } from "express";
 import { UserService } from "../service/user.service.ts";
 import { hashPassword } from "../utils/hasher.ts";
+import type { RequestWithUser } from "../utils/request.ts";
+import { error } from "console";
 
 export class UserController {
     private userService : UserService
     constructor(){
         this.userService = new UserService()
     }
-    getUserById = async(req:Request,res:Response):Promise<any> => {
+    getUserById = async(req:RequestWithUser,res:Response):Promise<any> => {
         try{
-            let id = req.params.id as string
+            // let id = req.params.id as string
+            if(!req.user) return res.status(404).json({message:"the access token is does not contain valid user"})
+            const id = String(req.user.id)
             const userData = await this.userService.getUserById(id)
             if(!userData){res.status(404).json({message:"No Record Found !"})}
             res.json(userData)
@@ -27,8 +31,14 @@ export class UserController {
             if(!userData){return res.status(409).json({message:"User Already Existed !"})}
             return res.status(201).json(userData)
         }catch(e:any){
-            console.error(e)
-            res.json({
+            console.error(`this is the erro while creating user : ${JSON.stringify(e)}`)
+            if(e?.error.code === "P2002"){
+                res.status(409).json({
+                message:`unable to signin !`,
+                error:e
+            })
+            }
+            res.status(500).json({
                 message:`unable to signin !`,
                 error:e
             })
@@ -37,10 +47,21 @@ export class UserController {
     login = async(req:Request,res:Response):Promise<any> => {
         try{
             const userData = await this.userService.login(req.body)
-            res.status(200).json(userData)
+            if(!userData.success) {
+                console.log(`printing user data for login ${JSON.stringify(userData)}`)
+                return res.status(401).json({message:userData.message})
+            }else{
+                res.cookie("accessToken",userData?.tokens?.accessToken)
+                res.cookie("refreshToken",userData?.tokens?.refreshToken)
+                return res.status(200).json(userData)
+            }
+            
         }catch(e:any){
             console.error(e)
-            throw new Error(e)
+            res.status(500).json({
+                status:false,
+                error:e
+            })
         }
     }
 

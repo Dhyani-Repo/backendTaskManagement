@@ -8,7 +8,7 @@ const router = Router();
 
 const userController = new UserController()
 
-router.get("/:id",validateUser,userController.getUserById)
+router.get("/",validateUser,userController.getUserById)
 
 router.post("/signup",PayloadValidator(SignUpPayloadFormat),userController.signUp);
 router.post("/login",PayloadValidator(LoginPayloadFormat),userController.login);

@@ -1,21 +1,29 @@
 import prisma from "../../prisma/index.ts"
-import { veryfyPassword } from "../utils/hasher.ts";
+import {verifyPassword}  from "../utils/hasher.ts";
 import { generateTokens } from "../utils/jwt.ts";
 import type {ILogin, ISignUp, IUpdateUser} from "../utils/payloadSchema/User.ts";
 
 export class UserService {
     login = async (payload: ILogin): Promise<{ success: boolean; message?: string; user?: any; tokens?: any }> => {
     const user = await prisma.user.findFirst({ where: { email: payload.email } });
+    console.log("printing login user data 1: ",user)
     if (!user) return { success: false, message: "User not found" };
-    const isMatch = veryfyPassword(payload.password, user.password);
-    if (!isMatch) return { success: false, message: "Invalid password" };
-    const tokenPayload = { id: user.id, role: user.role };
-    const tokens = await generateTokens(tokenPayload);
-    return {
-      success: true,
-      user: { id: user.id, email: user.email, role: user.role },
-      tokens
-    };
+    const isMatch = await verifyPassword(payload.password, user.password);
+    if (!isMatch) {
+        return { 
+            success: false, 
+            message: "Invalid password" 
+        }
+    }else{
+        const tokenPayload = { id: user.id, role: user.role };
+        const tokens = await generateTokens(tokenPayload);
+        return {
+            success: true,
+            user: { id: user.id, email: user.email, role: user.role },
+            tokens
+        };
+    }
+    
   };
 
     getUserById = async(id:string):Promise<any> => {
@@ -25,15 +33,18 @@ export class UserService {
 
     createUser = async(user:ISignUp):Promise<any> => {
         const userData = await prisma.user.findFirst({where:{email:user.email}})
-        if(userData) userData
-        const data = await prisma.user.create({
-            data:{
-                email:      user.email,
-                name:       user.name,
-                password:   user.password,
-            }
-        })
-        return data
+        if(!userData) {
+            const data = await prisma.user.create({
+                data:{
+                    email:      user.email,
+                    name:       user.name,
+                    password:   user.password,
+                }
+            })
+            return data
+        }
+        return null
+        
     }
 
     updateUser = async(user:IUpdateUser,id:string):Promise<any> => {

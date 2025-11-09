@@ -4,7 +4,7 @@ export const PayloadValidator = (schema:any) => {
         try{
             const { value, error } = schema.validate(req.body)
             if(error){
-                res.json({
+                res.status(400).json({
                 message:"Payload validation Failed",
                 error
             })
